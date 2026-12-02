@@ -64,7 +64,7 @@ GitHub Pages cannot run the report function, so use Netlify to host the site. Gi
 ## 7. Use it
 1. Open your Netlify address on your phone or computer.
 2. Tap **Sign in with Google** and approve the access (see the warning note in step 3).
-3. The app finds the newest email from `factsmgt.com`, opens its report link, shows your grades, and then loads Google Classroom.
+3. The app finds your newest FACTS grade email, opens its report link, shows your grades, and then loads Google Classroom.
 4. Tap **Refresh** any time. Sign-in lasts about an hour, so tap **Sign in** again if you see "Session expired".
 5. On iPhone, open the site in Safari, tap Share, then **Add to Home Screen** to get an app icon.
 
@@ -76,10 +76,36 @@ GitHub Pages cannot run the report function, so use Netlify to host the site. Gi
 ## Fixes for common problems
 - **"Error 400: redirect_uri_mismatch" or "origin_mismatch"**: the address in your browser is not listed in step 4. Add it exactly, with no trailing slash, and wait a few minutes.
 - **"Access blocked: app has not completed verification"**: your email is not in the Test users list (step 3, item 5).
-- **"No FACTS email found in the last 3 weeks"**: the app searches for mail from `factsmgt.com`. Make sure the email is in the Gmail account you signed in with, and not in spam.
+- **"No FACTS email found in the last 30 days"**: the app searches for mail from `factsmgt.com`. Make sure the email is in the Gmail account you signed in with, and not in spam.
 - **"Could not open the report link"**: the link expires after 2 weeks, or the Netlify function is not deployed. Check that `netlify/functions/report.js` is in the repository. You can also use **Open a saved report** on the sign-in screen and pick a saved copy of the report page.
 - **"Google Classroom unavailable"**: your school account may block third-party apps. Grades still work from Gmail. Ask your school admin to allow the app if you want Classroom.
 - **Grades look wrong or a class is missing**: use **Open a saved report** with the report file, and tell me which class is off so the parser can be fixed.
 
 ## Privacy
 Your grades are processed in your browser. The only copy kept is a small history file in a hidden Google Drive folder that only this app can open. The Netlify function only passes along pages from `factsmgt.com` and stores nothing. Only people you add as test users can sign in.
+
+## Weekly routine: the "Send to Grade Guard" bookmarklet
+FACTS may refuse to hand the report to the Netlify function (you would see "HTTP 404 Page not found" for every email). Your own browser can still open the link, so the app has a bookmarklet. A bookmarklet is a bookmark that runs a small piece of code instead of opening a page. This one takes the report you are looking at and sends it to Grade Guard.
+
+### One-time setup (Mac)
+1. Show your bookmarks bar. Chrome: press Cmd+Shift+B. Safari: View > Show Favorites Bar.
+2. Open your Grade Guard site. On the sign-in screen, find the link **Send to Grade Guard**.
+3. Drag that link onto your bookmarks bar.
+4. If dragging does not work (common in Safari): create any bookmark, then edit it and replace its address with the code from the link. In Chrome, right-click the link and choose Copy link address, then paste it into the bookmark's URL box.
+
+### Every week
+1. Open the FACTS email and click the report link, so the report opens in your browser.
+2. Click **Send to Grade Guard** in your bookmarks bar.
+3. Grade Guard opens in a new tab with your grades loaded.
+4. Tap **Sign in for Classroom** if you want Classroom to-dos and your saved history.
+
+If the bookmark does nothing, the FACTS page may be blocking bookmarklets. Use the backup below.
+
+### Backup: save and upload
+1. Open the report in your browser and press Cmd+S. Save it as "Web Page, HTML Only" if asked.
+2. In Grade Guard, tap **Upload a saved report** (it also appears on the sign-in screen) and pick the file.
+
+### Bookmarklet problems
+- **A blank new tab or nothing loads:** the site address changed. Open Grade Guard again and drag a fresh copy of the link.
+- **A popup was blocked:** allow popups for the FACTS site, then click the bookmark again.
+- **"That file does not look like a FACTS grade report":** you clicked it on the wrong page. Open the actual report (the page with your classes and Term Grade lines) first.
