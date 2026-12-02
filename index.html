@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#060a18"><title>Grade Guard</title>
+<style>
+:root{--bg:#060a18;--card:#0d1530;--line:#1f3a7a;--tx:#e8eeff;--mu:#8ea0cf;--glow:0 0 0 1px rgba(77,140,255,.28),0 0 24px rgba(50,110,255,.2);--bad:#ff4d6d;--warn:#ffd60a;--watch:#ff9f43;--good:#3ddc97}
+*{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.4 ui-rounded,-apple-system,"Segoe UI",Roboto,sans-serif}
+body{padding:env(safe-area-inset-top) 0 calc(76px + env(safe-area-inset-bottom))}
+header{display:flex;justify-content:space-between;align-items:center;padding:16px 16px 8px}
+h1{font-size:22px;margin:0;text-shadow:0 0 18px #3d7bff}
+button,.btn{background:#122150;color:var(--tx);border:0;border-radius:12px;padding:12px 16px;font:inherit;box-shadow:var(--glow);min-height:44px;cursor:pointer}
+button:focus-visible,.btn:focus-within{outline:2px solid #7fb0ff}
+main{padding:8px 16px;max-width:640px;margin:auto}
+.c{background:var(--card);border-radius:18px;padding:14px;margin:12px 0;box-shadow:var(--glow)}
+.row{display:flex;justify-content:space-between;gap:12px;align-items:baseline}
+.pct{font-size:34px;font-weight:700}.bad{color:var(--bad);text-shadow:0 0 14px var(--bad)}.warn{color:var(--warn);text-shadow:0 0 14px var(--warn)}.watch{color:var(--watch);text-shadow:0 0 14px var(--watch)}.good{color:var(--good);text-shadow:0 0 14px var(--good)}
+.mu{color:var(--mu);font-size:14px}.bar{position:relative;height:8px;background:#16224a;border-radius:8px;margin:10px 0}
+.bar i{position:absolute;inset:0 auto 0 0;border-radius:8px;background:currentColor;box-shadow:0 0 10px currentColor}
+.bar u{position:absolute;top:-3px;bottom:-3px;width:2px;background:#9db8ff}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;gap:8px;padding:10px 12px calc(10px + env(safe-area-inset-bottom));background:rgba(6,10,24,.92);backdrop-filter:blur(10px);border-top:1px solid var(--line)}
+nav button{flex:1;box-shadow:none;background:transparent;color:var(--mu)}nav button.on{background:#122150;color:var(--tx);box-shadow:var(--glow)}
+#msg{margin:8px 16px;padding:10px 12px;border-radius:12px;background:#2a1020;color:#ffb3c1}#msg.ok{background:#0f2342;color:#bcd6ff}
+#login{text-align:center;padding:60px 24px}svg{width:100%;height:44px;display:block}
+a{color:#8fb7ff}.tag{font-size:12px;padding:2px 8px;border-radius:99px;border:1px solid currentColor}
+</style></head><body>
+<header><h1>Grade Guard</h1><button id="rf" hidden>Refresh</button></header>
+<div id="msg" hidden></div>
+<div id="login"><p class="mu">Keep every class above 70. Reads your latest FACTS grade email and your Google Classroom to-do list.</p><button id="si">Sign in with Google</button><p class="mu"><label class="btn" style="display:inline-block">No sign-in? Open a saved report<input id="up" type="file" accept=".html,.htm" hidden></label></p></div>
+<main id="app" hidden></main>
+<nav id="tabs" hidden><button data-t="g" class="on">Grades</button><button data-t="u">Upcoming</button><button data-t="d">Done</button></nav>
+<script src="https://accounts.google.com/gsi/client" async onload="init()"></script>
+<script>
+const CLIENT_ID='180509655846-mb8sq53srm3agrgdp38bjj2f48a60im9.apps.googleusercontent.com';
+const SCOPES=['gmail.readonly','drive.appdata','classroom.courses.readonly','classroom.coursework.me.readonly','classroom.student-submissions.me.readonly'].map(s=>'https://www.googleapis.com/auth/'+s).join(' ');
+const S={cl:[],up:[],hist:[],tab:'g',sm:1,sy:2026,sent:''};let tok,tc;
+const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const msg=(t,ok)=>{const m=$('#msg');m.hidden=!t;m.textContent=t||'';m.className=ok?'ok':''};
+async function g(u,o={}){const r=await fetch(u,{...o,headers:{Authorization:'Bearer '+tok,...(o.headers||{})}});if(r.status===401){tok=null;throw Error('Session expired. Tap Sign in again.')}if(!r.ok)throw Error(u.split('?')[0].split('/').slice(2,5).join('/')+' error '+r.status);return r}
+function init(){tc=google.accounts.oauth2.initTokenClient({client_id:CLIENT_ID,scope:SCOPES,callback:r=>{if(r.error)return msg('Sign-in failed: '+r.error);tok=r.access_token;$('#login').hidden=true;$('#app').hidden=$('#tabs').hidden=$('#rf').hidden=false;refresh()}})}
+$('#si').onclick=()=>tc?tc.requestAccessToken():msg('Google sign-in is still loading. Try again.');
+$('#rf').onclick=()=>tok?refresh():tc.requestAccessToken();
+$('#up').onchange=async e=>{const f=e.target.files[0];if(!f)return;$('#login').hidden=true;$('#app').hidden=$('#tabs').hidden=false;process(await f.text())};
+$('#tabs').onclick=e=>{const t=e.target.dataset.t;if(!t)return;S.tab=t;document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));render()};
+const txt=p=>{let s='';if(p.body&&p.body.data)s+=new TextDecoder().decode(Uint8Array.from(atob(p.body.data.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)));(p.parts||[]).forEach(q=>s+=txt(q));return s};
+async function findLink(){const l=await(await g('https://gmail.googleapis.com/gmail/v1/users/me/messages?maxResults=6&q='+encodeURIComponent('from:factsmgt.com newer_than:21d'))).json();
+for(const m of l.messages||[]){const d=await(await g('https://gmail.googleapis.com/gmail/v1/users/me/messages/'+m.id+'?format=full')).json();const x=txt(d.payload).match(/https:\/\/[^\s"'<>]*GetReport\.cfm[^\s"'<>]*/i);if(x)return x[0].replace(/&amp;/g,'&')}}
+async function refresh(){try{msg('Checking Gmail for your latest grade report...',1);const link=await findLink();if(!link)throw Error('No FACTS email found in the last 3 weeks.');
+const r=await fetch('/.netlify/functions/report?url='+encodeURIComponent(link));if(!r.ok)throw Error('Could not open the report link (it may have expired). Use "Open a saved report" instead.');
+process(await r.text());msg('');await loadHist();saveSnap();classroom()}catch(e){msg(e.message)}}
+function parse(html){const d=new DOMParser().parseFromString(html,'text/html'),sent=d.body.textContent.match(/Originally Sent:\s*(\d+)\/(\d+)\/(\d+)/);
+if(sent){S.sm=+sent[1];S.sy=+sent[3];S.sent=`${sent[3]}-${sent[1].padStart(2,'0')}-${sent[2].padStart(2,'0')}`}else S.sent=new Date().toISOString().slice(0,10);
+const out=[];let c,cat,nn;
+d.querySelectorAll('tr').forEach(tr=>{if(tr.querySelector('tr'))return;const k=[...tr.children].map(x=>x.textContent.replace(/\s+/g,' ').trim()),row=k.join(' | ');
+if(!row.replace(/[| ]/g,'')||/^\d{4}-\d{4}$/.test(k[1]))return;
+if(/^(POINTS|MIXED)$/.test(k[2])&&/^Q\d/.test(k[1])){c={code:k[0],name:k[0],mixed:k[2]==='MIXED',cats:[],items:[]};out.push(c);nn=1;cat=null;return}
+if(!c)return;if(nn&&k.filter(Boolean).length===1){c.name=k.find(Boolean);nn=0;return}
+if(/Term Grade/.test(row)){const t=row.match(/Term Grade\D*([\d.]+)/);c.term=t?+t[1]:null;return}
+if(/^Category Average/.test(k[0])){if(cat)cat.avg=parseFloat(k[1]);return}if(k[0]==='Assignment')return;
+const di=k.findIndex((x,i)=>i>0&&/^\d{1,2}\/\d{1,2}$/.test(x));
+if(di>0&&cat){c.items.push({cls:c,cat:cat.name,name:k[0].split(/[:\n]/)[0].slice(0,90),pts:di===5?parseFloat(k[1]):NaN,max:di===5?parseFloat(k[2]):NaN,st:k[di-1],due:k[di]});return}
+if(k.length<=3&&k[0]&&!k[1]){cat={name:k[0],w:+(row.match(/Weight\s*=\s*([\d.]+)/)||[])[1]||0};c.cats.push(cat)}});
+const PL=[...d.body.textContent.matchAll(/Points\s*=\s*([\d.]+)\s*\/\s*([\d.]+)/g)];let j=0;out.forEach(c=>{if(!c.mixed&&PL[j]){c.E=+PL[j][1];c.P=+PL[j][2];j++}});
+out.forEach(c=>{c.pct=c.E!=null&&!c.mixed?c.E/c.P*100:(c.term??0)});return out}
+const dk=due=>{const[m,d]=due.split('/').map(Number);return(m>S.sm?S.sy-1:S.sy)*10000+m*100+d};
+const stt=p=>p<70?'bad':p<75?'warn':p<85?'watch':'good',lab={bad:'Below 70',warn:'Close to 70',watch:'Under your 85 goal',good:'On target'};
+const miss=c=>c.items.filter(i=>i.st==='Inc.'||i.st==='Missing'||(i.max>0&&i.pts===0&&i.st==='Valid'));
+const upc=c=>S.up.filter(x=>x.cls===c);
+function process(html){S.cl=parse(html);if(!S.cl.length)return msg('That file does not look like a FACTS grade report.');S.up.forEach(x=>x.cls=match(x.course));render()}
+const tk=s=>s.toLowerCase().replace(/[^a-z0-9 ]/g,' ').split(/\s+/).filter(w=>w.length>2);
+function match(n){let b=null,bs=0;S.cl.forEach(c=>{const a=tk(n),z=tk(c.name+' '+c.code),s=a.filter(w=>z.some(y=>y.startsWith(w.slice(0,4))||w.startsWith(y.slice(0,4)))).length;if(s>bs){bs=s;b=c}});return b}
+async function classroom(){try{const cs=(await(await g('https://classroom.googleapis.com/v1/courses?courseStates=ACTIVE&studentId=me')).json()).courses||[],up=[],now=Date.now();
+await Promise.all(cs.map(async co=>{const b='https://classroom.googleapis.com/v1/courses/'+co.id,w=(await(await g(b+'/courseWork?pageSize=40&orderBy='+encodeURIComponent('dueDate desc'))).json()).courseWork||[],s=(await(await g(b+'/courseWork/-/studentSubmissions?userId=me&pageSize=100')).json()).studentSubmissions||[],m={};s.forEach(x=>m[x.courseWorkId]=x.state);
+w.forEach(x=>{if(!['NEW','CREATED','RECLAIMED_BY_STUDENT'].includes(m[x.id])||x.workType==='MATERIAL')return;const dd=x.dueDate?new Date(x.dueDate.year,x.dueDate.month-1,x.dueDate.day):null;if(dd&&dd<now-30*864e5)return;up.push({course:co.name,title:x.title,pts:x.maxPoints||0,due:dd,link:x.alternateLink,cls:match(co.name)})})}));
+S.up=up.sort((a,b)=>(a.due||9e15)-(b.due||9e15));render()}catch(e){msg('Google Classroom unavailable: '+e.message+' (some school accounts block it).')}}
+const FILE='history.json';
+async function loadHist(){try{const l=await(await g('https://www.googleapis.com/drive/v3/files?spaces=appDataFolder&q='+encodeURIComponent("name='"+FILE+"'")+'&fields=files(id)')).json();S.fid=(l.files||[])[0]?.id;S.hist=S.fid?await(await g('https://www.googleapis.com/drive/v3/files/'+S.fid+'?alt=media')).json():[]}catch(e){S.hist=[]}}
+async function saveSnap(){try{const snap={date:S.sent,g:Object.fromEntries(S.cl.map(c=>[c.name,+c.pct.toFixed(1)]))};S.hist=S.hist.filter(h=>h.date!==snap.date).concat(snap).sort((a,b)=>a.date<b.date?-1:1);
+const B='gg_b',meta=JSON.stringify(S.fid?{}:{name:FILE,parents:['appDataFolder']});
+await g('https://www.googleapis.com/upload/drive/v3/files'+(S.fid?'/'+S.fid:'')+'?uploadType=multipart',{method:S.fid?'PATCH':'POST',headers:{'Content-Type':'multipart/related; boundary='+B},body:`--${B}\r\nContent-Type: application/json\r\n\r\n${meta}\r\n--${B}\r\nContent-Type: application/json\r\n\r\n${JSON.stringify(S.hist)}\r\n--${B}--`});render()}catch(e){}}
+function spark(c){let E=0,P=0;const pts=c.items.filter(i=>i.max>0&&i.st==='Valid').sort((a,b)=>dk(a.due)-dk(b.due)).map(i=>(E+=i.pts,P+=i.max,E/P*100));if(pts.length<2)return'';
+const lo=Math.min(60,...pts),hi=Math.max(100,...pts),y=v=>40-(v-lo)/(hi-lo)*36,x=i=>i/(pts.length-1)*300;
+return`<svg viewBox="0 0 300 44" preserveAspectRatio="none" aria-label="Grade trend"><line x1="0" x2="300" y1="${y(70)}" y2="${y(70)}" stroke="#9db8ff" stroke-dasharray="4 4" opacity=".6"/><polyline fill="none" stroke="currentColor" stroke-width="2.5" points="${pts.map((v,i)=>x(i)+','+y(v)).join(' ')}"/></svg>`}
+function delta(c){const h=S.hist.filter(x=>x.date<S.sent&&x.g[c.name]!=null).pop();if(!h)return'';const d=c.pct-h.g[c.name];return Math.abs(d)<.05?'<span class="mu">no change since last report</span>':`<span class="${d>0?'good':'bad'}">${d>0?'▲':'▼'} ${Math.abs(d).toFixed(1)} since last report</span>`}
+function need(c){if(c.mixed)return'Weighted class: needed-points math is not available.';const T=upc(c).reduce((a,x)=>a+x.pts,0),f=t=>Math.max(0,Math.ceil(.695*(c.P+t)-c.E));
+if(T){const n=f(T);return n>T?`Even perfect scores on the ${T} upcoming points won't reach 70. Turn in your missing work.`:`Need <b>${n}</b> of the next <b>${T}</b> upcoming points (${Math.round(n/T*100)}%) to stay at 70.`}
+return`On a new 10-point assignment, score at least <b>${f(10)}</b> to stay at 70.`}
+function render(){const A=$('#app');if(!S.cl.length){A.innerHTML='';return}
+if(S.tab==='g')A.innerHTML=`<p class="mu">Report sent ${esc(S.sent)}. Passing counts 69.5% and up.</p>`+S.cl.map(c=>{const e=Math.round(c.pct),s=stt(e);return`<section class="c ${s}"><div class="row"><b style="color:var(--tx)">${esc(c.name)}</b><span class="tag">${lab[s]}</span></div><div class="row"><span class="pct">${c.pct.toFixed(1)}%</span><span class="mu">${c.E!=null&&!c.mixed?c.E+'/'+c.P+' pts':''}</span></div><div class="bar"><i style="width:${Math.min(100,c.pct)}%"></i><u style="left:70%"></u><u style="left:85%;opacity:.4"></u></div>${spark(c)}<div class="mu" style="color:var(--tx)">${need(c)}</div><div>${delta(c)}</div>${miss(c).length?`<div class="mu">${miss(c).length} missing or zero</div>`:''}</section>`}).join('');
+if(S.tab==='u'){const m=S.cl.flatMap(c=>miss(c));A.innerHTML=`<h3>Fix first</h3>`+(m.length?m.map(i=>`<div class="c"><div class="row"><b>${esc(i.name)}</b><span class="bad">${i.pts||0}/${i.max}</span></div><div class="mu">${esc(i.cls.name)} · due ${i.due} · ${esc(i.st)}</div></div>`).join(''):'<p class="mu">Nothing missing.</p>')+`<h3>Google Classroom to-do</h3>`+(S.up.length?S.up.map(x=>{const late=x.due&&x.due<new Date();return`<div class="c"><div class="row"><a href="${esc(x.link)}" target="_blank" rel="noopener"><b>${esc(x.title)}</b></a><span class="mu">${x.pts?x.pts+' pts':''}</span></div><div class="mu">${esc(x.course)} · ${x.due?(late?'<span class="bad">overdue</span> ':'due ')+x.due.toLocaleDateString(undefined,{month:'short',day:'numeric'}):'no due date'}</div></div>`}).join(''):'<p class="mu">No Classroom items yet. Sign in and tap Refresh.</p>')}
+if(S.tab==='d'){const d=S.cl.flatMap(c=>c.items).filter(i=>i.st==='Valid'&&i.max>0&&i.pts>0).sort((a,b)=>dk(b.due)-dk(a.due));A.innerHTML=d.map(i=>{const p=i.pts/i.max*100;return`<div class="c"><div class="row"><b>${esc(i.name)}</b><span class="${stt(Math.round(p))}">${i.pts}/${i.max}</span></div><div class="mu">${esc(i.cls.name)} · due ${i.due}</div></div>`}).join('')}}
+</script></body></html>
