@@ -42,9 +42,9 @@ $('#rf').onclick=()=>tok?refresh():tc.requestAccessToken();
 $('#up').onchange=async e=>{const f=e.target.files[0];if(!f)return;$('#login').hidden=true;$('#app').hidden=$('#tabs').hidden=false;process(await f.text())};
 $('#tabs').onclick=e=>{const t=e.target.dataset.t;if(!t)return;S.tab=t;document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));render()};
 const txt=p=>{let s='';if(p.body&&p.body.data)s+=new TextDecoder().decode(Uint8Array.from(atob(p.body.data.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)));(p.parts||[]).forEach(q=>s+=txt(q));return s};
-async function findLink(){const l=await(await g('https://gmail.googleapis.com/gmail/v1/users/me/messages?maxResults=6&q='+encodeURIComponent('from:factsmgt.com newer_than:21d'))).json();
-for(const m of l.messages||[]){const d=await(await g('https://gmail.googleapis.com/gmail/v1/users/me/messages/'+m.id+'?format=full')).json();const x=txt(d.payload).match(/https:\/\/[^\s"'<>]*GetReport\.cfm[^\s"'<>]*/i);if(x)return x[0].replace(/&amp;/g,'&')}}
-async function refresh(){try{msg('Checking Gmail for your latest grade report...',1);const link=await findLink();if(!link)throw Error('No FACTS email found in the last 3 weeks.');
+async function findLink(){for(const q of['from:email@factsmgt.com','from:factsmgt.com','subject:"Gradebook Progress Report"','"GetReport.cfm"']){const l=await(await g('https://gmail.googleapis.com/gmail/v1/users/me/messages?maxResults=6&q='+encodeURIComponent(q+' newer_than:30d'))).json();
+for(const m of l.messages||[]){const d=await(await g('https://gmail.googleapis.com/gmail/v1/users/me/messages/'+m.id+'?format=full')).json();const x=txt(d.payload).match(/https:\/\/[^\s"'<>]*GetReport\.cfm[^\s"'<>]*/i);if(x)return x[0].replace(/&amp;/g,'&')}}}
+async function refresh(){try{msg('Checking Gmail for your latest grade report...',1);const link=await findLink();if(!link)throw Error('No FACTS grade email found in the last 30 days.');
 const r=await fetch('/.netlify/functions/report?url='+encodeURIComponent(link));if(!r.ok)throw Error('Could not open the report link (it may have expired). Use "Open a saved report" instead.');
 process(await r.text());msg('');await loadHist();saveSnap();classroom()}catch(e){msg(e.message)}}
 function parse(html){const d=new DOMParser().parseFromString(html,'text/html'),sent=d.body.textContent.match(/Originally Sent:\s*(\d+)\/(\d+)\/(\d+)/);
