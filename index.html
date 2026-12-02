@@ -26,7 +26,7 @@ a{color:#8fb7ff}.tag{font-size:12px;padding:2px 8px;border-radius:99px;border:1p
 <header><h1>Grade Guard</h1><button id="rf" hidden>Refresh</button></header>
 <div id="msg" hidden></div>
 <div id="fb" hidden style="padding:0 16px"><label class="btn" style="display:inline-block">Upload a saved report (.html)<input id="up2" type="file" accept=".html,.htm" hidden></label></div>
-<div id="login"><p class="mu">Keep every class above 70. Reads your latest FACTS grade email and your Google Classroom to-do list.</p><button id="si">Sign in with Google</button><p class="mu"><label class="btn" style="display:inline-block">No sign-in? Open a saved report<input id="up" type="file" accept=".html,.htm" hidden></label></p></div>
+<div id="login"><p class="mu">Keep every class above 70. Reads your latest FACTS grade email and your Google Classroom to-do list.</p><button id="si">Sign in with Google</button><p class="mu"><label class="btn" style="display:inline-block">No sign-in? Open a saved report<input id="up" type="file" accept=".html,.htm" hidden></label></p><p class="mu">Easier: drag <a id="bm" href="#" onclick="return false">Send to Grade Guard</a> up to your bookmarks bar. Then open your FACTS report and click it.</p></div>
 <main id="app" hidden></main>
 <nav id="tabs" hidden><button data-t="g" class="on">Grades</button><button data-t="u">Upcoming</button><button data-t="d">Done</button></nav>
 <script src="https://accounts.google.com/gsi/client" async onload="init()"></script>
@@ -37,12 +37,16 @@ const S={cl:[],up:[],hist:[],tab:'g',sm:1,sy:2026,sent:''};let tok,tc;
 const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const msg=(t,ok)=>{const m=$('#msg');m.hidden=!t;m.textContent=t||'';m.className=ok?'ok':''};
 async function g(u,o={}){const r=await fetch(u,{...o,headers:{Authorization:'Bearer '+tok,...(o.headers||{})}});if(r.status===401){tok=null;throw Error('Session expired. Tap Sign in again.')}if(!r.ok)throw Error(u.split('?')[0].split('/').slice(2,5).join('/')+' error '+r.status);return r}
-function init(){tc=google.accounts.oauth2.initTokenClient({client_id:CLIENT_ID,scope:SCOPES,callback:r=>{if(r.error)return msg('Sign-in failed: '+r.error);tok=r.access_token;$('#login').hidden=true;$('#app').hidden=$('#tabs').hidden=$('#rf').hidden=false;refresh()}})}
+function init(){tc=google.accounts.oauth2.initTokenClient({client_id:CLIENT_ID,scope:SCOPES,callback:r=>{if(r.error)return msg('Sign-in failed: '+r.error);tok=r.access_token;$('#login').hidden=true;$('#app').hidden=$('#tabs').hidden=$('#rf').hidden=false;$('#rf').textContent='Refresh';S.cl.length?(loadHist().then(saveSnap),classroom()):refresh()}})}
 $('#si').onclick=()=>tc?tc.requestAccessToken():msg('Google sign-in is still loading. Try again.');
 $('#rf').onclick=()=>tok?refresh():tc.requestAccessToken();
 const pick=async e=>{const f=e.target.files[0];if(!f)return;e.target.value='';$('#login').hidden=true;$('#app').hidden=$('#tabs').hidden=false;$('#fb').hidden=true;msg('');process(await f.text());if(tok&&S.cl.length){await loadHist();saveSnap()}};
 $('#up').onchange=$('#up2').onchange=pick;
 $('#tabs').onclick=e=>{const t=e.target.dataset.t;if(!t)return;S.tab=t;document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));render()};
+const A=location.origin;$('#bm').href="javascript:(function(){var w=window.open('"+A+"');addEventListener('message',function(e){if(e.origin==='"+A+"'&&e.data==='gg-ready')w.postMessage({gg:1,html:document.documentElement.outerHTML},'"+A+"')})})()";
+addEventListener('message',e=>{try{if(!e.data||!e.data.gg||!/(^|\.)factsmgt\.com$/.test(new URL(e.origin).hostname))return}catch(x){return}
+$('#login').hidden=true;$('#app').hidden=$('#tabs').hidden=false;$('#fb').hidden=true;msg('');process(String(e.data.html));if(tok)loadHist().then(saveSnap);else{const b=$('#rf');b.hidden=false;b.textContent='Sign in for Classroom'}});
+if(opener)try{opener.postMessage('gg-ready','*')}catch(x){}
 const txt=p=>{let s='';if(p.body&&p.body.data)s+=new TextDecoder().decode(Uint8Array.from(atob(p.body.data.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)));(p.parts||[]).forEach(q=>s+=txt(q));return s};
 async function findLinks(){const out=[],seen=new Set();for(const q of['from:email@factsmgt.com','from:factsmgt.com','subject:"Gradebook Progress Report"','"GetReport.cfm"']){const l=await(await g('https://gmail.googleapis.com/gmail/v1/users/me/messages?maxResults=6&q='+encodeURIComponent(q+' newer_than:30d'))).json();
 for(const m of l.messages||[]){const d=await(await g('https://gmail.googleapis.com/gmail/v1/users/me/messages/'+m.id+'?format=full')).json();const x=txt(d.payload).match(/https:\/\/[^\s"'<>]*GetReport\.cfm[^\s"'<>]*/i);if(x){const u=x[0].replace(/&amp;/g,'&');if(!seen.has(u)){seen.add(u);out.push({u,d:new Date(+d.internalDate).toLocaleDateString()})}}}if(out.length)break}return out}
