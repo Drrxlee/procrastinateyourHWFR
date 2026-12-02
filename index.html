@@ -25,12 +25,13 @@ a{color:#8fb7ff}.tag{font-size:12px;padding:2px 8px;border-radius:99px;border:1p
 </style></head><body>
 <header><h1>Grade Guard</h1><button id="rf" hidden>Refresh</button></header>
 <div id="msg" hidden></div>
+<div id="fb" hidden style="padding:0 16px"><label class="btn" style="display:inline-block">Upload a saved report (.html)<input id="up2" type="file" accept=".html,.htm" hidden></label></div>
 <div id="login"><p class="mu">Keep every class above 70. Reads your latest FACTS grade email and your Google Classroom to-do list.</p><button id="si">Sign in with Google</button><p class="mu"><label class="btn" style="display:inline-block">No sign-in? Open a saved report<input id="up" type="file" accept=".html,.htm" hidden></label></p></div>
 <main id="app" hidden></main>
 <nav id="tabs" hidden><button data-t="g" class="on">Grades</button><button data-t="u">Upcoming</button><button data-t="d">Done</button></nav>
 <script src="https://accounts.google.com/gsi/client" async onload="init()"></script>
 <script>
-const CLIENT_ID='180509655846-mb8sq53srm3agrgdp38bjj2f48a60im9.apps.googleusercontent.com';
+const CLIENT_ID='PASTE_YOUR_CLIENT_ID.apps.googleusercontent.com';
 const SCOPES=['gmail.readonly','drive.appdata','classroom.courses.readonly','classroom.coursework.me.readonly','classroom.student-submissions.me.readonly'].map(s=>'https://www.googleapis.com/auth/'+s).join(' ');
 const S={cl:[],up:[],hist:[],tab:'g',sm:1,sy:2026,sent:''};let tok,tc;
 const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -39,14 +40,15 @@ async function g(u,o={}){const r=await fetch(u,{...o,headers:{Authorization:'Bea
 function init(){tc=google.accounts.oauth2.initTokenClient({client_id:CLIENT_ID,scope:SCOPES,callback:r=>{if(r.error)return msg('Sign-in failed: '+r.error);tok=r.access_token;$('#login').hidden=true;$('#app').hidden=$('#tabs').hidden=$('#rf').hidden=false;refresh()}})}
 $('#si').onclick=()=>tc?tc.requestAccessToken():msg('Google sign-in is still loading. Try again.');
 $('#rf').onclick=()=>tok?refresh():tc.requestAccessToken();
-$('#up').onchange=async e=>{const f=e.target.files[0];if(!f)return;$('#login').hidden=true;$('#app').hidden=$('#tabs').hidden=false;process(await f.text())};
+const pick=async e=>{const f=e.target.files[0];if(!f)return;e.target.value='';$('#login').hidden=true;$('#app').hidden=$('#tabs').hidden=false;$('#fb').hidden=true;msg('');process(await f.text());if(tok&&S.cl.length){await loadHist();saveSnap()}};
+$('#up').onchange=$('#up2').onchange=pick;
 $('#tabs').onclick=e=>{const t=e.target.dataset.t;if(!t)return;S.tab=t;document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));render()};
 const txt=p=>{let s='';if(p.body&&p.body.data)s+=new TextDecoder().decode(Uint8Array.from(atob(p.body.data.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)));(p.parts||[]).forEach(q=>s+=txt(q));return s};
 async function findLink(){for(const q of['from:email@factsmgt.com','from:factsmgt.com','subject:"Gradebook Progress Report"','"GetReport.cfm"']){const l=await(await g('https://gmail.googleapis.com/gmail/v1/users/me/messages?maxResults=6&q='+encodeURIComponent(q+' newer_than:30d'))).json();
 for(const m of l.messages||[]){const d=await(await g('https://gmail.googleapis.com/gmail/v1/users/me/messages/'+m.id+'?format=full')).json();const x=txt(d.payload).match(/https:\/\/[^\s"'<>]*GetReport\.cfm[^\s"'<>]*/i);if(x)return x[0].replace(/&amp;/g,'&')}}}
-async function refresh(){try{msg('Checking Gmail for your latest grade report...',1);const link=await findLink();if(!link)throw Error('No FACTS grade email found in the last 30 days.');
+async function refresh(){try{$('#fb').hidden=true;msg('Checking Gmail for your latest grade report...',1);const link=await findLink();if(!link)throw Error('No FACTS grade email found in the last 30 days.');
 const r=await fetch('/.netlify/functions/report?url='+encodeURIComponent(link));if(!r.ok)throw Error('Could not open the report link (it may have expired). Use "Open a saved report" instead.');
-process(await r.text());msg('');await loadHist();saveSnap();classroom()}catch(e){msg(e.message)}}
+process(await r.text());msg('');await loadHist();saveSnap();classroom()}catch(e){msg(e.message+' You can upload a saved report instead.');$('#fb').hidden=false;if(tok)classroom()}}
 function parse(html){const d=new DOMParser().parseFromString(html,'text/html'),sent=d.body.textContent.match(/Originally Sent:\s*(\d+)\/(\d+)\/(\d+)/);
 if(sent){S.sm=+sent[1];S.sy=+sent[3];S.sent=`${sent[3]}-${sent[1].padStart(2,'0')}-${sent[2].padStart(2,'0')}`}else S.sent=new Date().toISOString().slice(0,10);
 const out=[];let c,cat,nn;
