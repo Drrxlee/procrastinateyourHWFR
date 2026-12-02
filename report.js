@@ -3,7 +3,7 @@
 exports.handler = async (event) => {
   try {
     const u = new URL((event.queryStringParameters || {}).url || '');
-    const ok = h => h === 'factsmgt.com' || h.endsWith('.factsmgt.com');
+    const ok = h => h === 'email@factsmgt.com' || h.endsWith('.email@factsmgt.com');
     if (u.protocol !== 'https:' || !ok(u.hostname)) return { statusCode: 400, body: 'Only FACTS links are allowed.' };
     const r = await fetch(u, { redirect: 'follow' });
     if (!ok(new URL(r.url).hostname)) return { statusCode: 400, body: 'Unexpected redirect.' };
