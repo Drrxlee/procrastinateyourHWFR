@@ -31,7 +31,7 @@ a{color:#8fb7ff}.tag{font-size:12px;padding:2px 8px;border-radius:99px;border:1p
 <nav id="tabs" hidden><button data-t="g" class="on">Grades</button><button data-t="u">Upcoming</button><button data-t="d">Done</button></nav>
 <script src="https://accounts.google.com/gsi/client" async onload="init()"></script>
 <script>
-const CLIENT_ID='PASTE_YOUR_CLIENT_ID.apps.googleusercontent.com';
+const CLIENT_ID='180509655846-mb8sq53srm3agrgdp38bjj2f48a60im9.apps.googleusercontent.com';
 const SCOPES=['gmail.readonly','drive.appdata','classroom.courses.readonly','classroom.coursework.me.readonly','classroom.student-submissions.me.readonly'].map(s=>'https://www.googleapis.com/auth/'+s).join(' ');
 const S={cl:[],up:[],hist:[],tab:'g',sm:1,sy:2026,sent:''};let tok,tc;
 const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
